@@ -1,0 +1,47 @@
+name: passed
+x-logging: &default-logging
+  options:
+    max-size: '5m'
+    max-file: '1'
+  driver: json-file
+
+services:
+  server:
+    image: git.1e99.eu/1e99/passed:latest
+    container_name: passed-server
+    domainname: ${BASE_DOMAIN_NAME:-example.com}
+    hostname: ${BASE_HOST_NAME:-$HOSTNAME}
+    restart: always
+    pull_policy: always
+    logging: *default-logging
+    environment:
+      TZ: ${TZ:-America/New_York}
+      CONTAINER_NAME: passed-server
+      HOSTNAME: ${BASE_HOST_NAME:-$HOSTNAME}
+      # Storage backend - dir keeps data under /data/passed
+      PASSED_STORE_TYPE: ${PASSED_STORE_TYPE:-dir}
+      PASSED_STORE_DIR_PATH: ${PASSED_STORE_DIR_PATH:-/data/passed}
+    volumes:
+      - './volumes/data/passed:/data/passed'
+    labels:
+      - 'traefik.enable=true'
+      - 'traefik.docker.network=traefik'
+      - 'traefik.http.routers.passed-server.entrypoints=http'
+      - 'traefik.http.routers.passed-server.rule=Host(`${BASE_HOST_NAME:-$HOSTNAME}`)'
+      - 'traefik.http.routers.passed-server.middlewares=passed-server-https-redirect'
+      - 'traefik.http.middlewares.passed-server-https-redirect.redirectscheme.scheme=https'
+      - 'traefik.http.routers.passed-server-secure.entrypoints=https'
+      - 'traefik.http.routers.passed-server-secure.rule=Host(`${BASE_HOST_NAME:-$HOSTNAME}`)'
+      - 'traefik.http.routers.passed-server-secure.tls.certresolver=cloudflare'
+      - 'traefik.http.routers.passed-server-secure.service=passed-server'
+      - 'traefik.http.services.passed-server.loadbalancer.server.port=3000'
+    networks:
+      - passed
+      - traefik
+
+networks:
+  passed:
+    name: passed
+    external: false
+  traefik:
+    external: true

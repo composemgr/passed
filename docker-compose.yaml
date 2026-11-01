@@ -1,4 +1,4 @@
-# nginx proxy address - http://172.17.0.1:59029
+# nginx proxy address - http://172.17.0.1:64295
 
 name: passed
 x-logging: &default-logging
@@ -8,49 +8,29 @@ x-logging: &default-logging
   driver: json-file
 
 services:
-  app:
+  server:
     image: git.1e99.eu/1e99/passed:latest
-    container_name: passed-app
+    container_name: passed-server
+    domainname: ${BASE_DOMAIN_NAME:-example.com}
     hostname: ${BASE_HOST_NAME:-$HOSTNAME}
     restart: always
     pull_policy: always
     logging: *default-logging
     environment:
       TZ: ${TZ:-America/New_York}
-      PASSED_STORE_TYPE: dir
-      PASSED_STORE_DIR_PATH: /data/passed
-      CONTAINER_NAME: passed-app
+      CONTAINER_NAME: passed-server
       HOSTNAME: ${BASE_HOST_NAME:-$HOSTNAME}
+      # Storage backend - dir keeps data under /data/passed
+      PASSED_STORE_TYPE: ${PASSED_STORE_TYPE:-dir}
+      PASSED_STORE_DIR_PATH: ${PASSED_STORE_DIR_PATH:-/data/passed}
     ports:
-      - '172.17.0.1:59029:3000'
+      - '172.17.0.1:64295:3000'
     volumes:
       - './volumes/data/passed:/data/passed'
     networks:
       - passed
-      - proxy
-      - cloudflare
-    labels:
-      - 'traefik.enable=true'
-      - 'cloudflare.enable=true'
-      - 'traefik.docker.network=proxy'
-      - 'cloudflare.service=http://passed-app:3000'
-      - 'cloudflare.hostname=passed.${CLOUDFLARE_ZONE_NAME:-}'
-      - 'traefik.http.routers.passed-app.entrypoints=http'
-      - 'traefik.http.routers.passed-app-secure.tls=true'
-      - 'traefik.http.routers.passed-app.rule=Host($(${BASE_HOST_NAME:-$HOSTNAME}))'
-      - 'traefik.http.middlewares.passed-app-https-redirect.redirectscheme.scheme=https'
-      - 'traefik.http.routers.passed-app.middlewares=passed-app-https-redirect'
-      - 'traefik.http.routers.passed-app-secure.entrypoints=https'
-      - 'traefik.http.routers.passed-app-secure.rule=Host($(${BASE_HOST_NAME:-$HOSTNAME}))'
-      - 'traefik.http.routers.passed-app-secure.tls.certresolver=cloudflare'
-      - 'traefik.http.routers.passed-app-secure.service=passed-app'
-      - 'traefik.http.services.passed-app.loadbalancer.server.port=3000'
 
 networks:
   passed:
     name: passed
     external: false
-  proxy:
-    external: true
-  cloudflare:
-    external: true

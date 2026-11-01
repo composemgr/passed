@@ -1,0 +1,39 @@
+name: passed
+x-logging: &default-logging
+  options:
+    max-size: '5m'
+    max-file: '1'
+  driver: json-file
+
+services:
+  server:
+    image: git.1e99.eu/1e99/passed:latest
+    container_name: passed-server
+    domainname: ${BASE_DOMAIN_NAME:-example.com}
+    hostname: ${BASE_HOST_NAME:-$HOSTNAME}
+    restart: always
+    pull_policy: always
+    logging: *default-logging
+    environment:
+      TZ: ${TZ:-America/New_York}
+      CONTAINER_NAME: passed-server
+      HOSTNAME: ${BASE_HOST_NAME:-$HOSTNAME}
+      # Storage backend - dir keeps data under /data/passed
+      PASSED_STORE_TYPE: ${PASSED_STORE_TYPE:-dir}
+      PASSED_STORE_DIR_PATH: ${PASSED_STORE_DIR_PATH:-/data/passed}
+    volumes:
+      - './volumes/data/passed:/data/passed'
+    labels:
+      - 'cloudflare.enable=true'
+      - 'cloudflare.service=http://passed-server:3000'
+      - 'cloudflare.hostname=${BASE_HOST_NAME:-$HOSTNAME}'
+    networks:
+      - passed
+      - cloudflare
+
+networks:
+  passed:
+    name: passed
+    external: false
+  cloudflare:
+    external: true
